@@ -454,6 +454,7 @@ mod tests {
             stream_idle_timeout_ms: Some(5_000),
             requires_openai_auth: false,
             supports_websockets: false,
+            extra_body: None,
         }
     }
 

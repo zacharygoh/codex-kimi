@@ -35,6 +35,7 @@ use crate::api_bridge::CoreAuthProvider;
 use crate::api_bridge::auth_provider_from_auth;
 use crate::api_bridge::map_api_error;
 use crate::auth::UnauthorizedRecovery;
+use codex_api::ChatClient as ApiChatClient;
 use codex_api::CompactClient as ApiCompactClient;
 use codex_api::CompactionInput as ApiCompactionInput;
 use codex_api::MemoriesClient as ApiMemoriesClient;
@@ -790,6 +791,51 @@ impl ModelClientSession {
         }
     }
 
+    /// Streams a turn via the Chat Completions API (`/v1/chat/completions`).
+    ///
+    /// Used when the provider has `wire_api = "chat"` (e.g. Kimi or other
+    /// chat-only providers). Converts the same prompt to chat messages and
+    /// maps the streaming response back to ResponseEvents.
+    #[allow(clippy::too_many_arguments)]
+    async fn stream_chat_api(
+        &self,
+        prompt: &Prompt,
+        model_info: &ModelInfo,
+        otel_manager: &OtelManager,
+        turn_metadata_header: Option<&str>,
+    ) -> Result<ResponseStream> {
+        let api_prompt = Self::build_responses_request(prompt)?;
+        let turn_metadata_header = parse_turn_metadata_header(turn_metadata_header);
+        let mut extra_headers = build_responses_headers(
+            self.client.state.beta_features_header.as_deref(),
+            None,
+            turn_metadata_header.as_ref(),
+        );
+        extra_headers.extend(build_conversation_headers(Some(
+            self.client.state.conversation_id.to_string(),
+        )));
+
+        let client_setup = self.client.current_client_setup().await?;
+        let transport = ReqwestTransport::new(build_reqwest_client());
+        let chat_client =
+            ApiChatClient::new(transport, client_setup.api_provider, client_setup.api_auth);
+
+        let turn_state: Option<Arc<OnceLock<String>>> = None;
+        let extra_body = self.client.state.provider.extra_body.as_ref();
+        let stream = chat_client
+            .stream_prompt(
+                &model_info.slug,
+                &api_prompt,
+                extra_headers,
+                turn_state,
+                extra_body,
+            )
+            .await
+            .map_err(map_api_error)?;
+
+        Ok(map_response_stream(stream, otel_manager.clone()))
+    }
+
     /// Streams a turn via the Responses API over WebSocket transport.
     #[allow(clippy::too_many_arguments)]
     async fn stream_responses_websocket(
@@ -945,6 +991,10 @@ impl ModelClientSession {
                     turn_metadata_header,
                 )
                 .await
+            }
+            WireApi::Chat => {
+                self.stream_chat_api(prompt, model_info, otel_manager, turn_metadata_header)
+                    .await
             }
         }
     }

@@ -4,4 +4,4 @@ pub mod memories;
 pub mod models;
 pub mod responses;
 pub mod responses_websocket;
-mod session;
+pub(crate) mod session;

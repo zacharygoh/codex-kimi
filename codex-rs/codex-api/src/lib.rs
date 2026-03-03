@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod chat;
 pub mod common;
 pub mod endpoint;
 pub mod error;
@@ -14,6 +15,7 @@ pub use codex_client::ReqwestTransport;
 pub use codex_client::TransportError;
 
 pub use crate::auth::AuthProvider;
+pub use crate::chat::ChatClient;
 pub use crate::common::CompactionInput;
 pub use crate::common::MemorySummarizeInput;
 pub use crate::common::MemorySummarizeOutput;

@@ -495,6 +495,10 @@
           "description": "Whether this provider supports the Responses API WebSocket transport.",
           "type": "boolean"
         },
+        "extra_body": {
+          "description": "Optional extra JSON body fields for Chat Completions requests (wire_api = \"chat\"). Merged into the request body so providers can require parameters (e.g. thinking = { type = \"enabled\" }).",
+          "type": "object"
+        },
         "wire_api": {
           "allOf": [
             {
@@ -1151,6 +1155,13 @@
           "description": "The Responses API exposed by OpenAI at `/v1/responses`.",
           "enum": [
             "responses"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Chat Completions API (`/v1/chat/completions`). Accepted for local debugging only; runtime does not implement this wire format yet.",
+          "enum": [
+            "chat"
           ],
           "type": "string"
         }
